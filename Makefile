@@ -22,7 +22,7 @@ LOADER_OFFSET=0x1500
 LOADER_ADDR=0x80001500
 LOADER_ADDR_MAX=0x80002180
 
-MIPS=/opt/mips32-mti-elf/2019.09-03-2/bin/mips-mti-elf-
+MIPS=/opt/frog-toolchain/mipsel-mti-elf_stable/bin/mipsel-mti-elf-
 
 CC = $(MIPS)gcc
 CXX = $(MIPS)g++

@@ -77,7 +77,7 @@ bool config_get_var(config_file_t **config_file, struct retro_variable *var) {
 	return true;
 }
 
-bool config_entry_exists(const config_file_t **config_file, const char *key) {
+bool config_entry_exists(config_file_t **config_file, const char *key) {
 	struct config_entry_list *entry;
     for (entry = (*config_file)->entries; entry; entry = entry->next)
     {
