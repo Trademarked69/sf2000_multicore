@@ -73,6 +73,7 @@ config_file_t *s_core_config = NULL;
 struct retro_game_info saved_game_info;
 struct retro_system_info sysinfo;
 struct retro_game_info_ext game_info_ext;
+char assets_dir[MAXPATH];
 
 struct retro_core_t core_exports = {
    .retro_init = wrap_retro_init,
@@ -474,10 +475,6 @@ bool wrap_retro_load_game(const struct retro_game_info* info) {
 	}
 
 	xlog("retro_load_game ok\n");
-	config_load(s_core_config, saved_game_info.path, sysinfo.library_name); // Load configs
-	multicore_options_load(s_core_config); // Load settings
-	load_keymap(saved_game_info.path); // Load keymap
-	if (g_enable_cheats_hotkey) load_cheats(saved_game_info.path); // load cheats
 
 	// Make sure the first two controllers are configured as gamepads
 	retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
@@ -533,6 +530,15 @@ bool wrap_environ_cb(unsigned cmd, void *data)
 			return true;
 		}
 
+
+		case RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY:
+		{
+			if (!assets_dir) return false;
+			*(const char**)data = assets_dir;
+			frontend_log_cb(RETRO_LOG_INFO, "ENVIRON" ,"ASSETS_DIRECTORY: \"%s\"\n", assets_dir);
+			return true;
+		}
+
 		case RETRO_ENVIRONMENT_GET_CAN_DUPE:
 			*(bool*)data = true;
 			frontend_log_cb(RETRO_LOG_INFO, "ENVIRON" ,"GET_CAN_DUPE: true\n");
@@ -541,7 +547,7 @@ bool wrap_environ_cb(unsigned cmd, void *data)
 		case RETRO_ENVIRONMENT_GET_VARIABLE:
 		{
 			struct retro_variable *var = (struct retro_variable*)data;
-			bool ret = config_get_var(s_core_config, var);
+			bool ret = config_get_var(&s_core_config, var);
 			frontend_log_cb(RETRO_LOG_INFO, "ENVIRON" ,"GET_VARIABLE: %s=%s\n", var->key, ret ? var->value : "");
 			return ret;
 		}
@@ -659,17 +665,12 @@ void build_state_filepath(char *state_filepath, size_t size, const char *game_fi
 	char directory[MAXPATH];
 	fill_pathname_base(basename, game_filepath, sizeof(basename));
 	path_remove_extension(basename);
-	create_dir(SAVE_DIRECTORY); // Make sure SAVE_DIRECTORY exists
-	if(g_per_core_srm){
-		snprintf(directory, size, "%s/%s", SAVE_DIRECTORY, sysinfo.library_name);
-		create_dir(directory); // Make sure SAVE_DIRECTORY/sysinfo.library_name exists
-	} else {
-		snprintf(directory, size, "%s/savestates", SAVE_DIRECTORY);
-		create_dir(directory); // Make sure SAVE_DIRECTORY/savestates exists
-		strcat(directory, "/");
-		strcat(directory, sysinfo.library_name);
-		create_dir(directory); // Make sure SAVE_DIRECTORY/savestates/sysinfo.library_name exists
-	}
+	create_dir(SAVESTATE_DIRECTORY); // Make sure SAVESTATE_DIRECTORY exists
+	snprintf(directory, size, "%s", SAVESTATE_DIRECTORY);
+	create_dir(directory); // Make sure SAVESTATE_DIRECTORY exists
+	strcat(directory, "/");
+	strcat(directory, sysinfo.library_name);
+	create_dir(directory); // Make sure SAVESTATE_DIRECTORY/sysinfo.library_name exists
 	snprintf(state_filepath, size, "%s/%s.state%d", directory, basename, save_slot);
 }
 
@@ -762,9 +763,13 @@ int state_save(int save_slot, uint16_t* emu_fb, uint32_t fb_width, uint32_t fb_h
 	return 1;
 }
 
-void wrap_retro_init(void)
-{	
+void wrap_retro_init(void) {	
 	retro_get_system_info(&sysinfo);
+	snprintf(assets_dir, sizeof(assets_dir), "%s/%s", ASSETS_DIRECTORY, sysinfo.library_name);
+	config_load(&s_core_config, ptr_gs_run_game_file, sysinfo.library_name); // Load configs
+	multicore_options_load(&s_core_config); // Load settings
+	load_keymap(ptr_gs_run_game_file); // Load keymap
+	if (g_enable_cheats_hotkey) load_cheats(ptr_gs_run_game_file); // load cheats
 	retro_set_video_refresh(wrap_video_refresh_cb);
 	retro_init();
 }
@@ -773,7 +778,7 @@ void wrap_retro_deinit(void) {
 	if (g_fps_counter) *fw_fps_counter_enable = 0;
 	video_cleanup();
 	retro_deinit();
-	config_free(s_core_config);
+	config_free(&s_core_config);
 
 	free(state_framebuffer);
 	state_framebuffer = NULL;

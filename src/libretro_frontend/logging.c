@@ -49,9 +49,6 @@ void frontend_log_cb(enum retro_log_level level, const char *tag, const char *fm
         case RETRO_LOG_ERROR: level_str = "ERROR"; break;
         default: break;
     }
-	// TODO: Right now we just print logs and rely on fileuart
-    // While fileuart is useful for debugging, logging ALL print functions might be a bad idea
-    // So maybe a new xlog function would be desirable
     xlog("[%s][%s] %s", tag, level_str, buffer);
 }
 
@@ -74,8 +71,5 @@ void core_log_cb(enum retro_log_level level, const char *fmt, ...) {
         case RETRO_LOG_ERROR: level_str = "ERROR"; break;
         default: break;
     }
-	// TODO: Right now we just print logs and rely on fileuart
-    // While fileuart is useful for debugging, logging ALL print functions might be a bad idea
-    // So maybe a new xlog function would be desirable
     xlog("[CORE][%s] %s", level_str, buffer);
 }

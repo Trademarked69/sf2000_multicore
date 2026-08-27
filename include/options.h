@@ -8,11 +8,11 @@
 
 extern bool gb_cheats_enabled;
 
-extern void config_load(config_file_t *config_file, const char *game_filepath, const char *library_name);
-extern void config_free(config_file_t *config_file);
-extern bool config_get_var(config_file_t *config_file, struct retro_variable *var);
-extern bool config_entry_exists(const config_file_t *conf, const char *key);
-extern void multicore_options_load(config_file_t *config_file);
+extern void config_load(config_file_t **config_file, const char *game_filepath, const char *library_name);
+extern void config_free(config_file_t **config_file);
+extern bool config_get_var(config_file_t **config_file, struct retro_variable *var);
+extern bool config_entry_exists(const config_file_t **coconfig_filenf, const char *key);
+extern void multicore_options_load(config_file_t **config_file);
 
 extern void load_keymap(const char *s_game_filepath);
 

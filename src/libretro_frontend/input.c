@@ -105,9 +105,9 @@ bool hotkey_swap_player(void) {
     g_swap_controllers = !g_swap_controllers;
 
     if (g_swap_gameboy && (is_dcgb || strcmp(sysinfo.library_name, "TGB Dual") == 0)) {
-        if (config_entry_exists(s_core_config, single_screen_mp)) {
-            config_set_string(s_core_config, single_screen_mp, g_swap_controllers ? "player 2 only" : "player 1 only");
-            config_set_string(s_core_config, audio_output,     g_swap_controllers ? "Game Boy #2"   : "Game Boy #1");
+        if (config_entry_exists(&s_core_config, single_screen_mp)) {
+            config_set_string(&s_core_config, single_screen_mp, g_swap_controllers ? "player 2 only" : "player 1 only");
+            config_set_string(&s_core_config, audio_output,     g_swap_controllers ? "Game Boy #2"   : "Game Boy #1");
             variable_update_flag = true;
         }
     }

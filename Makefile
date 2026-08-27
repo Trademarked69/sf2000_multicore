@@ -195,7 +195,7 @@ install:
 			printf '\x60' > "sdcard/$(FROGGY_TYPE)-screen_swap/bios/madctl.bin"; \
 		fi; \
 	fi
-	-$(call copy_if_updated,"$(BUILD_DIR)/core_87000000","sdcard/$(FROGGY_TYPE)/cores/$(CONSOLE).sf2k")
+	-$(call copy_if_updated,"$(BUILD_DIR)/core_87000000","sdcard/$(FROGGY_TYPE)/system/Deimos/cores/$(CONSOLE).sf2k")
 	@$(call echo_d,"bisrv.asd")
 	@$(call echo_d,"$(CORE)")
 

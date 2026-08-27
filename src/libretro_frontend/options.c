@@ -40,18 +40,19 @@ int g_auto_save_load_slot = 10;
 bool g_enable_cheats_hotkey = false;
 
 /*		Configs		*/
-static void config_add_file(config_file_t *config_file, const char *filepath) {
-	bool ret = config_append_file(config_file, filepath);
+static void config_add_file(config_file_t **config_file, const char *filepath) {
+	bool ret = config_append_file(*config_file, filepath);
 	xlog("config_load: %s %s\n", filepath, ret ? "loaded" : "not found");
 }
 
-void config_free(config_file_t *config_file) {
-	config_file_free(config_file);
+void config_free(config_file_t **config_file) {
+	config_file_free(*config_file);
+	*config_file = NULL;
 }
 
-void config_load(config_file_t *config_file, const char *game_filepath, const char *library_name) {
-	if (!config_file) config_free(config_file);
-	config_file = config_file_new_alloc();
+void config_load(config_file_t **config_file, const char *game_filepath, const char *library_name) {
+	if (config_file) config_free(config_file);
+	*config_file = config_file_new_alloc();
 
 	// load global multicore options
 	config_add_file(config_file, CONFIG_DIRECTORY "/multicore.opt");
@@ -62,27 +63,23 @@ void config_load(config_file_t *config_file, const char *game_filepath, const ch
 	config_add_file(config_file, config_filepath);
 
 	// load per game options
-	char basename[MAXPATH];
-	fill_pathname_base(basename, game_filepath, sizeof(basename));
-	path_remove_extension(basename);
-	snprintf(config_filepath, sizeof(config_filepath), "%s/%s/options/%s.opt", CONFIG_DIRECTORY, library_name, basename);
+	snprintf(config_filepath, sizeof(config_filepath), "%s/%s/options/%s.opt", CONFIG_DIRECTORY, library_name, game_filepath);
 	config_add_file(config_file, config_filepath);
 }
 
-bool config_get_var(config_file_t *config_file, struct retro_variable *var) {
+bool config_get_var(config_file_t **config_file, struct retro_variable *var) {
 	if (!config_file) return false;
 
-	const struct config_entry_list *entry = config_get_entry(config_file, var->key);
-	if (!entry)
-		return false;
+	const struct config_entry_list *entry = config_get_entry(*config_file, var->key);
+	if (!entry) return false;
 
 	var->value = entry->value;
 	return true;
 }
 
-bool config_entry_exists(const config_file_t *conf, const char *key) {
+bool config_entry_exists(const config_file_t **config_file, const char *key) {
 	struct config_entry_list *entry;
-    for (entry = conf->entries; entry; entry = entry->next)
+    for (entry = (*config_file)->entries; entry; entry = entry->next)
     {
         if (strcmp(entry->key, key) == 0)
             return true;
@@ -91,55 +88,51 @@ bool config_entry_exists(const config_file_t *conf, const char *key) {
     return false;
 }
 
-void multicore_options_load(config_file_t *config_file) {
+void multicore_options_load(config_file_t **config_file) {
 	if (!config_file) return;
 
 	// Video settings in video_sf2000
-	video_options(config_file);
+	video_options(*config_file);
 	
 	// Frogui pause menu patch
-	config_get_bool(config_file, "sf2000_enable_frogui_patch", &g_enable_frogui_patch);
+	config_get_bool(*config_file, "sf2000_enable_frogui_patch", &g_enable_frogui_patch);
 
 	// show FPS
-	config_get_bool(config_file, "sf2000_show_fps", &g_show_fps);
+	config_get_bool(*config_file, "sf2000_show_fps", &g_show_fps);
 
 	// Auto load save states
-	config_get_bool(config_file, "sf2000_auto_save_load", &g_auto_save_load);
-	config_get_uint(config_file, "sf2000_auto_save_load_slot", &g_auto_save_load_slot);
+	config_get_bool(*config_file, "sf2000_auto_save_load", &g_auto_save_load);
+	config_get_uint(*config_file, "sf2000_auto_save_load_slot", &g_auto_save_load_slot);
 
-	config_get_bool(config_file, "sf2000_per_state_srm", &g_per_state_srm); // per state srm
-	config_get_bool(config_file, "sf2000_per_core_srm", &g_per_core_srm); // per core srm
+	config_get_bool(*config_file, "sf2000_per_state_srm", &g_per_state_srm); // per state srm
+	config_get_bool(*config_file, "sf2000_per_core_srm", &g_per_core_srm); // per core srm
 
 	// Hotkey settings
-	config_get_bool(config_file, "sf2000_enable_savestate_hotkeys", &g_enable_savestate_hotkeys);
-	config_get_bool(config_file, "sf2000_enable_screenshot_hotkey", &g_enable_screenshot_hotkey);
-	config_get_bool(config_file, "sf2000_enable_osd", &g_enable_osd);
-	config_get_bool(config_file, "sf2000_osd_small_messages", &g_osd_small_messages);
+	config_get_bool(*config_file, "sf2000_enable_savestate_hotkeys", &g_enable_savestate_hotkeys);
+	config_get_bool(*config_file, "sf2000_enable_screenshot_hotkey", &g_enable_screenshot_hotkey);
+	config_get_bool(*config_file, "sf2000_enable_osd", &g_enable_osd);
+	config_get_bool(*config_file, "sf2000_osd_small_messages", &g_osd_small_messages);
 		
 	// Darkening filter
-	config_get_bool(config_file, "sf2000_enable_darken_filter", &g_enable_darken_filter);
-	config_get_bool(config_file, "sf2000_enable_darken_hotkey", &g_enable_darken_hotkey);
-	config_get_uint(config_file, "sf2000_darken_percentage", &g_darken_percentage);
+	config_get_bool(*config_file, "sf2000_enable_darken_filter", &g_enable_darken_filter);
+	config_get_bool(*config_file, "sf2000_enable_darken_hotkey", &g_enable_darken_hotkey);
+	config_get_uint(*config_file, "sf2000_darken_percentage", &g_darken_percentage);
 
 	// Controller swap
-	config_get_bool(config_file, "sf2000_swap_controllers", &g_swap_controllers);
-	config_get_bool(config_file, "sf2000_swap_gameboy", &g_swap_gameboy);
-	config_get_bool(config_file, "sf2000_enable_ctrlswp_hotkey", &g_enable_ctrlswp_hotkey);
+	config_get_bool(*config_file, "sf2000_swap_controllers", &g_swap_controllers);
+	config_get_bool(*config_file, "sf2000_swap_gameboy", &g_swap_gameboy);
+	config_get_bool(*config_file, "sf2000_enable_ctrlswp_hotkey", &g_enable_ctrlswp_hotkey);
 
 	// Cheats 
-	config_get_bool(config_file, "sf2000_enable_cheats_hotkey", &g_enable_cheats_hotkey);
+	config_get_bool(*config_file, "sf2000_enable_cheats_hotkey", &g_enable_cheats_hotkey);
 }
 
 /*		Keymaps		*/
 void load_keymap(const char *s_game_filepath) {
 	char kmp_filepath[MAXPATH];
 
-	char basename[MAXPATH];
-	fill_pathname_base(basename, s_game_filepath, sizeof(basename));
-	path_remove_extension(basename);
-
 	// Rom keymap
-	snprintf(kmp_filepath, sizeof(kmp_filepath), "%s/%s/keymaps/%s.kmp", CONFIG_DIRECTORY, sysinfo.library_name, basename);
+	snprintf(kmp_filepath, sizeof(kmp_filepath), "%s/%s/keymaps/%s.kmp", CONFIG_DIRECTORY, sysinfo.library_name, s_game_filepath);
 	xlog("Checking keymap in %s...\n", kmp_filepath);
 
 	// if ROM keymap doesn't exist load Core keymap
@@ -172,11 +165,7 @@ void load_keymap(const char *s_game_filepath) {
 void load_cheats(const char *s_game_filepath) {
 	char cht_filepath[MAXPATH];
 
-	char basename[MAXPATH];
-	fill_pathname_base(basename, s_game_filepath, sizeof(basename));
-	path_remove_extension(basename);
-
-	snprintf(cht_filepath, sizeof(cht_filepath), "%s/%s/cheats/%s.cht", CONFIG_DIRECTORY, sysinfo.library_name, basename);
+	snprintf(cht_filepath, sizeof(cht_filepath), "%s/%s/cheats/%s.cht", CONFIG_DIRECTORY, sysinfo.library_name, s_game_filepath);
 	xlog("Checking for cheat codes in %s...\n", cht_filepath);
 
 	FILE *h_file = fopen(cht_filepath, "r");

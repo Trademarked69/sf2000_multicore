@@ -8,17 +8,15 @@ THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND! */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "libretro.h"
-#include "core_api.h"
-#include "stockfw.h"
-#include "debug.h"
+
+#include <file.h>
+#include <libretro.h>
+#include <core_api.h>
+#include <stockfw.h>
+#include <debug.h>
 
 static void init_once();
 static void full_cache_flush();
-
-static int state_stub(const char *path) {
-	return 1;
-}
 
 #define MAXPATH 255
 static char *corefile = NULL;
@@ -123,8 +121,8 @@ void load_and_run_core(const char *file_path, int load_state)
 	/* FIXME! all of it!! */
 	RAMSIZE = 0x87000000;
 
-	snprintf(corefile, MAXPATH, "/mnt/sda1/cores/%s.sf2k", corename);
-	snprintf(romfile, MAXPATH, "/mnt/sda1/ROMS/%s/%s", directory, filename);
+	snprintf(corefile, MAXPATH, "%s/%s.sf2k", CORES_DIRECTORY, corename);
+	snprintf(romfile, MAXPATH, "%s/%s/%s", ROMS_DIRECTORY, directory, filename);
 
 	//xlog("corefile=%s\n", corefile);
 	//xlog("romfile=%s\n", romfile);
@@ -153,18 +151,12 @@ void load_and_run_core(const char *file_path, int load_state)
 	// the entry function clears core's .bss and return the core's exported api
 	struct retro_core_t *core_api = core_entry();
 
-	/* TODO */
-
-	gfn_state_load = state_stub;
-	gfn_state_save = state_stub;
-
 	core_api->retro_set_video_refresh(retro_video_refresh_cb);
 	core_api->retro_set_audio_sample_batch(retro_audio_sample_batch_cb);
 	core_api->retro_set_input_poll(retro_input_poll_cb);
 	core_api->retro_set_input_state(retro_input_state_cb);
 	core_api->retro_set_environment(retro_environment_cb);
 
-	//xlog("l: retro_init\n");
 	core_api->retro_init();
 
 	g_retro_game_info.path = romfile;
@@ -177,10 +169,8 @@ void load_and_run_core(const char *file_path, int load_state)
 	gfn_retro_unload_game	= core_api->retro_unload_game;
 	gfn_retro_run			= core_api->retro_run;
 
-	//xlog("l: run_emulator(%d)\n", load_state);
 	run_emulator(load_state);
 
-	//xlog("l: retro_deinit\n");
 	core_api->retro_deinit();
 }
 

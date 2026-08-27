@@ -9,8 +9,10 @@ THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND! */
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
-#include "stockfw.h"
-#include "lcd_font.h"
+
+#include <file.h>
+#include <stockfw.h>
+#include <lcd_font.h>
 
 extern unsigned long PINMUXL;
 extern unsigned long PINMUXT;
@@ -189,9 +191,6 @@ void lcd_bsod(const char *fmt, ...)
 	do {
 	} while (1);
 }
-
-
-#define LOG_FILENAME "/mnt/sda1/log.txt"
 
 static bool is_file_exists(const char *path)
 {

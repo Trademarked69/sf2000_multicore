@@ -71,8 +71,12 @@ static void build_srm_filepath(char *filepath, size_t size, const char *basename
 void save_srm(int slot) {
     char ram_filepath[MAXPATH];
 
+    char basename[MAXPATH];
+	fill_pathname_base(basename, saved_game_info.path, sizeof(basename));
+	path_remove_extension(basename);
+
     // Save SRM
-    build_srm_filepath(ram_filepath, sizeof(ram_filepath), saved_game_info.path, "srm", slot, "Save");
+    build_srm_filepath(ram_filepath, sizeof(ram_filepath), basename, "srm", slot, "Save");
     size_t save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);	
 	if(save_size == 0) return;
 	FILE *ram_file = fopen(ram_filepath, "wb");
@@ -82,7 +86,7 @@ void save_srm(int slot) {
     fs_sync(ram_filepath);
 
 	// Save RTC
-    build_srm_filepath(ram_filepath, sizeof(ram_filepath), saved_game_info.path, "rtc", slot, "Save");
+    build_srm_filepath(ram_filepath, sizeof(ram_filepath), basename, "rtc", slot, "Save");
     size_t rtc_size = retro_get_memory_size(RETRO_MEMORY_RTC);
     if (rtc_size == 0) return;
     FILE *rtc_file = fopen(ram_filepath, "wb");
@@ -95,8 +99,12 @@ void save_srm(int slot) {
 void load_srm(int slot) {
     char ram_filepath[MAXPATH];
 
+    char basename[MAXPATH];
+	fill_pathname_base(basename, saved_game_info.path, sizeof(basename));
+	path_remove_extension(basename);
+
     // Load SRM
-    build_srm_filepath(ram_filepath, sizeof(ram_filepath), saved_game_info.path, "srm", slot, "Load");
+    build_srm_filepath(ram_filepath, sizeof(ram_filepath), basename, "srm", slot, "Load");
 	size_t save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     FILE *ram_file = fopen(ram_filepath, "rb");
 	if (!ram_file) return;
@@ -117,7 +125,7 @@ void load_srm(int slot) {
 	fclose(ram_file);
 
 	// Load RTC
-    build_srm_filepath(ram_filepath, sizeof(ram_filepath), saved_game_info.path, "rtc", slot, "Load");
+    build_srm_filepath(ram_filepath, sizeof(ram_filepath), basename, "rtc", slot, "Load");
     size_t rtc_size = retro_get_memory_size(RETRO_MEMORY_RTC);
     FILE *rtc_file = fopen(ram_filepath, "rb");
     if (!rtc_file) return;
