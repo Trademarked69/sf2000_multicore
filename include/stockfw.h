@@ -46,6 +46,7 @@ extern HANDLE dev_get_by_id(uint32_t, uint16_t);
 extern void run_game(const char *filename, int load_state);
 extern int run_emulator(int load_state);
 extern int run_emulator_menu(void);
+extern char jal_run_emulator_menu;
 extern void run_gba(const char *filename, int load_state);
 
 extern void set_keymap(uint32_t *p_keymap, unsigned turbo_mask);
@@ -87,6 +88,10 @@ extern void * gp_buf_64m;
 
 extern uint32_t g_joy_task_state;
 extern uint32_t g_joy_state;
+
+extern char __fw_fps_counter_enable[];
+extern char __fw_fps_counter[];
+extern char __fw_fps_counter_format[];
 
 extern uint32_t g_preview_size;
 extern uint32_t g_preview_width;

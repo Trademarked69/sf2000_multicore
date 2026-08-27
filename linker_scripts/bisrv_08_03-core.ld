@@ -77,6 +77,10 @@ g_errno	= 0x80c0a3b0;
 
 g_snd_task_flags	= 0x80c0b574;
 
+__fw_fps_counter_enable   = 0x80c0b5e0;
+__fw_fps_counter          = 0x80c0b5dc;
+__fw_fps_counter_format   = 0x8099bdf0;
+
 g_preview_size = 0x80c0b5e4;
 g_preview_width = 0x80c10700;
 g_preview_height = 0x80c10760;
