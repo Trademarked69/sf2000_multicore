@@ -31,5 +31,6 @@ struct retro_frontend_t
 };
 
 typedef struct retro_frontend_t *(*frontend_entry_t)(const char *core_path);
+typedef struct retro_frontend_t *(*old_core_entry_t)(void);
 
 #endif

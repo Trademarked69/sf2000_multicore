@@ -23,8 +23,8 @@ static char *corefile = NULL;
 static char *romfile = NULL;
 static char *tmpbuffer = NULL;
 
-bool parse_filename(const char *file_path, const char **corename, const char **directory, const char **filename)
-{
+// the expected template for file_path is - [corename];[directory];[rom filename].gba
+bool parse_filename(const char *file_path, const char **corename, const char **directory, const char **filename) {
     char *s = strncpy(tmpbuffer, file_path, MAXPATH);
     *corename = s;
 
@@ -49,13 +49,25 @@ bool parse_filename(const char *file_path, const char **corename, const char **d
     return true;
 }
 
-void load_and_run_core(const char *file_path, int load_state)
-{
+// Uses romfile to save space
+static bool try_gba_stub(const char *file_path, const char **corename, const char **directory, const char **filename) {
+	// ptr_gs_run_game_file contains the file without /mnt/sda1, less filename cleanup
+	if (parse_filename(ptr_gs_run_game_file, corename, directory, filename)) return true;
+		
+	FILE *fp = fopen(file_path, "r");
+	if(!fp) return false;
+
+	size_t bytesRead = fw_fread(romfile, 1, MAXPATH - 2, fp);
+	fclose(fp);
+
+	romfile[bytesRead] = '.';
+	romfile[bytesRead + 1] = '\0';
+	return parse_filename(romfile, corename, directory, filename);
+}
+
+void load_and_run_core(const char *file_path, int load_state) {
 	init_once();
 
-	//xlog("l: run file=%s\n", file_path);
-
-	// the expected template for file_path is - [corename];[directory];[rom filename].gba
 	const char *corename;
 	const char *directory;
 	const char *filename;
@@ -70,45 +82,15 @@ void load_and_run_core(const char *file_path, int load_state)
     	fclose(fp);
 	}
 
-	// ptr_gs_run_game_file contains the file without /mnt/sda1, less filename cleanup
-	if (!parse_filename(ptr_gs_run_game_file, &corename, &directory, &filename)) {
-		char* dot = strrchr(file_path, '.');
-		bool isStub = false;
-		if(
-			(*(dot + 1) == 'g' || *(dot + 1) == 'G') &&
-			(*(dot + 2) == 'b' || *(dot + 2) == 'B') &&
-			(*(dot + 3) == 'a' || *(dot + 3) == 'A')
-		) {
-			char *fileContent = malloc(MAXPATH);
-			FILE *fp = fopen(file_path, "rb");
-			if(!fp) {
-				lcd_bsod("\n COULD NOT\n OPEN STUB\n FILE :-(\n %s\n ", file_path);
-			}
-			size_t bytesRead = fw_fread(fileContent, 1, MAXPATH - 2, fp);
-			if(bytesRead < MAXPATH - 2){
-				fileContent[bytesRead] = '.';
-				fileContent[bytesRead+1] = 0;
-				isStub = parse_filename(fileContent, &corename, &directory, &filename);
-			}
-			fclose(fp);
-			free(fileContent);
-		}
-		if(!isStub){
-			//xlog("file not MC stub: calling run_gba\n");
-			dbg_show_noblock(txt_color, bg_color, "\n STOCK\n\n %s\n\n ", file_path); 
-			run_gba(file_path, load_state);
-			return;
-		}
+	if(!try_gba_stub(file_path, &corename, &directory, &filename)) {
+		run_gba(file_path, load_state);
+		return;
 	}
+
 	full_cache_flush(); // Just incase this is loaded from within a core
 	strncpy(ptr_gs_run_game_file, filename, MAXPATH); // Clean up the filename, used by frontend save states
 
-	// this will show a loading screen when loading a rom.
-	// it will act as an indicator that a custom core and not a stock emulator is running.
-	dbg_show_noblock(txt_color, bg_color,"\n MULTICORE\n\n %s\n\n %s/%s \n\n ", corename, directory, filename);
-
 	void *frontend_load_addr = (void*)0x87800000;
-
 	FILE *pf;
 	size_t frontend_size;
 
@@ -121,29 +103,41 @@ void load_and_run_core(const char *file_path, int load_state)
 	/* FIXME! all of it!! */
 	RAMSIZE = 0x87000000;
 
-	snprintf(corefile, MAXPATH, "%s/%s.mars", CORES_DIRECTORY, corename);
+	snprintf(corefile, MAXPATH, "%s/Phobos/cores/%s.mars", CFW_FOLDER_DIRECTORY, corename);
 	snprintf(romfile, MAXPATH, "%s/%s/%s", ROMS_DIRECTORY, directory, filename);
+	bool argent = (fs_access(corefile, 0) == 0) && (pf = fopen(FRONTEND_FILE, "rb"));
 
-	pf = fopen(FRONTEND_FILE, "rb");
-	if (!pf) return;
+	// this will show a loading screen when loading a rom.
+	// it will act as an indicator that a custom core and not a stock emulator is running.
+	dbg_show_noblock(txt_color, bg_color,"\n %s\n\n %s\n\n %s/%s \n\n ", argent ? "Deimos: MARS" : "Deimos: SF2K", corename, directory, filename);
 
+	if (!argent) {
+		snprintf(corefile, MAXPATH, "%s/Deimos/cores/%s.sf2k", CFW_FOLDER_DIRECTORY, corename);
+		frontend_load_addr = (void*)0x87000000;
+		pf = fopen(corefile, "rb");
+		if (!pf) return;
+	}
+	
 	fseeko(pf, 0, SEEK_END);
 	frontend_size = ftell(pf);
 	fseeko(pf, 0, SEEK_SET);
 	fw_fread(frontend_load_addr, 1, frontend_size, pf);
 	fclose(pf);
 
-	//xlog("l: core loaded\n");
-
 	full_cache_flush();
 
-	//xlog("l: cache flushed\n");
+	struct retro_frontend_t *frontend_api = NULL;
 
-	// address of the core entry function resides at the begining of the loaded core
-	frontend_entry_t frontend_entry = frontend_load_addr;
-
-	// the entry function clears core's .bss and return the core's exported api
-	struct retro_frontend_t *frontend_api = frontend_entry(corefile);
+	if (argent) {
+		// More or less the same as below, just the frontend.sf2k holds the argent loader and loads the core itself
+		frontend_entry_t frontend_entry = frontend_load_addr;
+		frontend_api = frontend_entry(corefile);
+	} else {
+		// address of the core entry function resides at the begining of the loaded core
+		// the entry function clears core's .bss and return the core's exported api
+		old_core_entry_t frontend_entry = frontend_load_addr;
+		frontend_api = frontend_entry();
+	}
 
 	frontend_api->retro_set_video_refresh(retro_video_refresh_cb);
 	frontend_api->retro_set_audio_sample_batch(retro_audio_sample_batch_cb);
@@ -164,7 +158,6 @@ void load_and_run_core(const char *file_path, int load_state)
 	gfn_retro_run			= frontend_api->retro_run;
 
 	run_emulator(load_state);
-
 	frontend_api->retro_deinit();
 }
 

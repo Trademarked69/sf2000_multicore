@@ -12,7 +12,6 @@
 #define LOGS_DIRECTORY        CFW_FOLDER_DIRECTORY "/logs"
 #define LOG_FILENAME          LOGS_DIRECTORY       "/Multicore.log"
 #define SAVE_DIRECTORY        CFW_FOLDER_DIRECTORY "/saves"
-#define CORES_DIRECTORY       CFW_FOLDER_DIRECTORY "/Phobos/cores"
 #define FRONTEND_FILE         CFW_FOLDER_DIRECTORY "/Deimos/frontend.sf2k"
 #define BORDERS_DIRECTORY     CFW_FOLDER_DIRECTORY "/Deimos/borders"
 #define SAVESTATE_DIRECTORY   CFW_FOLDER_DIRECTORY "/Deimos/savestates"
