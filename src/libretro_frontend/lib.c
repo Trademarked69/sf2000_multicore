@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdarg.h>
 #include <sys/stat.h>
+#include <sys/times.h>
 #include <fcntl.h>
 #include "debug.h"
 #include "stockfw.h"
@@ -269,7 +270,7 @@ void abort(void)
 	lcd_bsod("abort() called from 0x%08x", ra);
 }
 
-void exit(int status)
+void _exit(int status)
 {
 	unsigned ra;
 	asm volatile ("move %0, $ra" : "=r" (ra));
@@ -287,11 +288,21 @@ int isatty(int fd)
     return 0;
 }
 
-clock_t clock(void)
-{
-	// clock function should return cpu clock ticks, so since os_get_tick_count() returns milliseconds,
-	// we devide by 1000 to get the seconds and multiply by CLOCKS_PER_SEC to get the clock ticks.
-    return (clock_t)(os_get_tick_count() * CLOCKS_PER_SEC / 1000);
+uint32_t get_time_ms(void) {
+    return (uint32_t)os_get_tick_count();
+}
+
+clock_t times(struct tms *buf) {
+	clock_t scaled_ticks = (clock_t)(((uint64_t)os_get_tick_count() * CLOCKS_PER_SEC) / 1000);
+
+	if (buf != NULL) {
+		buf->tms_stime = scaled_ticks;
+		buf->tms_utime = 0;
+		buf->tms_cutime = 0;
+		buf->tms_cstime = 0;
+	}
+
+	return scaled_ticks;
 }
 
 int gettimeofday(struct timeval *tv, void *tz)
