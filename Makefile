@@ -180,9 +180,9 @@ install:
 	-$(call copy_if_updated,"$(BUILD_DIR)/bisrv.asd","sdcard/$(FROGGY_TYPE)$(if $(filter TRUE,$(SCREEN_SWAP)),-screen_swap)/bios/bisrv.asd")
 	@if [ "$(SCREEN_SWAP)" = "TRUE" ]; then \
 		if [ "$(FROGGY_TYPE)" = "SF2000" ]; then \
-			printf '\x28' > "sdcard/$(FROGGY_TYPE)-screen_swap/bios/madctl.bin"; \
+			printf '\x28' > "sdcard/$(FROGGY_TYPE)-screen_swap/cfw/Deimos/madctl.bin"; \
 		elif [ "$(FROGGY_TYPE)" = "GB300V2" ]; then \
-			printf '\x60' > "sdcard/$(FROGGY_TYPE)-screen_swap/bios/madctl.bin"; \
+			printf '\x60' > "sdcard/$(FROGGY_TYPE)-screen_swap/cfw/Deimos/madctl.bin"; \
 		fi; \
 	fi
 	-$(call copy_if_updated,"$(BUILD_DIR)/core_87000000","sdcard/$(FROGGY_TYPE)/cfw/Deimos/frontend.sf2k")

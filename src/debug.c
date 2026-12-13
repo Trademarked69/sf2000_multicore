@@ -25,13 +25,20 @@ extern unsigned long GPIOTCTRL;
 static char *lcd_buf = NULL;
 static unsigned lcd_y, lcd_x;
 
-uint8_t madctl = 0;
-void get_madctl() {
-	FILE *fp = fopen("/mnt/sda1/bios/madctl.bin", "rb");
-	if (fp) {
-		fw_fread(&madctl, 1, 1, fp);
-		fclose(fp);
-	} else madctl = FROGGY_MADCTL;
+uint8_t get_madctl() {
+	static uint8_t madctl = FROGGY_MADCTL;
+	static bool loaded;
+
+	if (!loaded) {
+		loaded = true;
+		FILE *fp = fopen("/mnt/sda1/cfw/Deimos/madctl.bin", "rb");
+		if (fp) {
+			fw_fread(&madctl, 1, 1, fp);
+			fclose(fp);
+		}
+	}
+
+	return madctl;
 }
 
 void lcd_init(void)
@@ -42,28 +49,29 @@ void lcd_init(void)
 	if (lcd_buf)
 		memset(lcd_buf, ' ', COLS * ROWS * sizeof(char));
 
-	lcd_y = lcd_x = 0;
+	lcd_y = lcd_x = 1;
 }
 
-static int lcd_vprintf(const char* fmt, va_list ap)
-{
+static int lcd_vprintf(const char* fmt, va_list ap) {
 	int ret;
-	char buf[999];
+	char buf[512];
 
 	ret = vsnprintf(buf, sizeof buf, fmt, ap);
 
 	for (char *pc = buf; *pc; pc++) {
 		if (lcd_x >= COLS) {
-			lcd_x = 0;
-			lcd_y++;
+			lcd_x = 1;
+			lcd_y += 2;
 		}
-		if (lcd_y >= ROWS)
-			continue;
+
+		if (lcd_y >= ROWS) continue;
+
 		if (*pc == '\n') {
-			lcd_x = 0;
-			lcd_y++;
-		}
-		else if (*pc >= ' ') {
+			lcd_x = 1;
+			lcd_y += 2;
+		} else if (*pc == '\r') {
+    		lcd_x = 1;
+		} else if (*pc >= ' ') {
 			lcd_buf[lcd_y*COLS + lcd_x] = *pc;
 			lcd_x++;
 		}
@@ -114,13 +122,11 @@ void lcd_send_data(unsigned short data)
 }
 
 static void lcd_flush(unsigned short text_color, unsigned short background_color) {
-	if (madctl == 0) get_madctl();
-
 	lcd_pinmux_gpio();
 
 	// applicable ONLY to SF2000's screen FIXME
 	lcd_send_cmd(0x36); // MADCTL
-	lcd_send_data(madctl); // MX (X mirror) MV (rotation)
+	lcd_send_data(get_madctl()); // MX (X mirror) MV (rotation)
 
 	lcd_send_cmd(0x2a); // CASET
 	lcd_send_data(0);
@@ -166,8 +172,11 @@ void dbg_show_noblock(unsigned short text_color, unsigned short background_color
 	va_start(ap, fmt);
 	lcd_vprintf(fmt, ap);
 	va_end(ap);
+	
+	lcd_x = 41;
+	lcd_printf("]\r         [");
 
-	for (int i=0; i<15; i++)
+	for (int i=0; i<30; i++)
 	{
 		lcd_printf(".");
 		lcd_flush(text_color, background_color);
@@ -180,7 +189,6 @@ void lcd_bsod(const char *fmt, ...)
 {
 	os_disable_interrupt();
 	lcd_init();
-	lcd_printf("\n "); // guard against some screen misalignment
 
 	va_list ap;
 	va_start(ap, fmt);

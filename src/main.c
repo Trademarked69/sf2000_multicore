@@ -75,7 +75,7 @@ void load_and_run_core(const char *file_path, int load_state) {
     unsigned short txt_color = 0xffff;  // white
     unsigned short bg_color = 0x0000;   // black
 
-    FILE *fp = fopen("/mnt/sda1/bios/colors.bin", "rb");
+    FILE *fp = fopen("/mnt/sda1/cfw/Deimos/colors.bin", "rb");
     if (fp) {
     	fw_fread(&txt_color, sizeof(unsigned short), 1, fp);
    		fw_fread(&bg_color, sizeof(unsigned short), 1, fp);
@@ -109,7 +109,7 @@ void load_and_run_core(const char *file_path, int load_state) {
 
 	// this will show a loading screen when loading a rom.
 	// it will act as an indicator that a custom core and not a stock emulator is running.
-	dbg_show_noblock(txt_color, bg_color,"\n %s\n\n %s\n\n %s/%s \n\n ", argent ? "Deimos: MARS" : "Deimos: SF2K", corename, directory, filename);
+	dbg_show_noblock(txt_color, bg_color,"%s\n%s\n%s\n%s\n", argent ? "Deimos: MARS" : "Deimos: SF2K", corename, directory, filename);
 
 	if (!argent) {
 		snprintf(corefile, MAXPATH, "%s/Deimos/cores/%s.sf2k", CFW_FOLDER_DIRECTORY, corename);

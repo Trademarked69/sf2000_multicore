@@ -7,8 +7,7 @@ extern "C" {
 
 #include <stdint.h>
 
-void get_madctl();
-extern uint8_t madctl;
+uint8_t get_madctl();
 
 void lcd_pinmux_gpio(void);
 void lcd_send_cmd(unsigned char);
