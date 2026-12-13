@@ -8,6 +8,7 @@
 #include <libretro.h>
 #include <file/file_path.h>
 #include <file/config_file.h>
+#include <argent_loader.h>
 
 #include <core_api.h>
 #include <core.h>
@@ -231,10 +232,9 @@ int dummy_run_emulator_menu(void) {
 // __core_entry__ must be placed at a known location in the binary (at the beginning)
 // so that when the loader actually loads the binary into mem address 0x87000000,
 // then __core_entry__ will be the first function there for the loader to call.
-struct retro_core_t *__core_entry__(void) __attribute__((section(".init.core_entry")));
+struct retro_core_t *__core_entry__(const char *core_path) __attribute__((section(".init.core_entry")));
 
-struct retro_core_t *__core_entry__(void)
-{
+struct retro_core_t *__core_entry__(const char *core_path) {
 	os_disable_interrupt();
 	// https://gitlab.com/kobily/sf2000_multicore/-/commit/328bce4173316a6ea0afe4c360ee4f3d5b951c19 condensed to core's side with $gp value fetched from _start
 	// Values are the same between gb300 V2 and SF2000
@@ -256,7 +256,8 @@ struct retro_core_t *__core_entry__(void)
 	__libc_init_array();
 
 	xlog("libc initialized\n");
-
+	load_core(core_path);
+	
 	return &core_exports;
 }
 

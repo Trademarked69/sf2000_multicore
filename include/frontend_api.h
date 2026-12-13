@@ -1,7 +1,7 @@
-#ifndef __CORE_API_H
-#define __CORE_API_H
+#ifndef __FRONTEND_API_H
+#define __FRONTEND_API_H
 
-struct retro_core_t
+struct retro_frontend_t
 {
    void (*retro_init)(void);
    void (*retro_deinit)(void);
@@ -30,6 +30,6 @@ struct retro_core_t
    size_t (*retro_get_memory_size)(unsigned);
 };
 
-typedef struct retro_core_t *(*core_entry_t)(void);
+typedef struct retro_frontend_t *(*frontend_entry_t)(const char *core_path);
 
 #endif

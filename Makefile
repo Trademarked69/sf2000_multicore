@@ -13,9 +13,9 @@ SRC_DIR ?= $(CURDIR)/src
 INC_DIR ?= $(CURDIR)/include
 BUILD_DIR ?= $(CURDIR)/build
 
-vpath %.c $(SRC_DIR) $(SRC_DIR)/libretro_frontend
-vpath %.s $(SRC_DIR) $(SRC_DIR)/libretro_frontend
-vpath %.cpp $(SRC_DIR) $(SRC_DIR)/libretro_frontend
+vpath %.c $(SRC_DIR) $(SRC_DIR)/libretro_frontend $(SRC_DIR)/argent_loader
+vpath %.s $(SRC_DIR) $(SRC_DIR)/libretro_frontend $(SRC_DIR)/argent_loader
+vpath %.cpp $(SRC_DIR) $(SRC_DIR)/libretro_frontend $(SRC_DIR)/argent_loader
 
 LCDFONT_OFFSET=0x2260
 LOADER_OFFSET=0x1500
@@ -30,7 +30,7 @@ LD = $(MIPS)ld
 OBJCOPY = $(MIPS)objcopy
 
 CFLAGS := -EL -march=mips32 -mtune=mips32 -msoft-float
-CFLAGS += -I $(INC_DIR) -I libs/libretro-common/include -I libs/Argent-Cores/include
+CFLAGS += -I $(INC_DIR) -I src/argent_loader -I libs/libretro-common/include -I libs/Argent-Cores/include
 CFLAGS += -Os -G0 -mno-abicalls -fno-pic
 CFLAGS += -ffunction-sections -fdata-sections
 # CFLAGS += -Wall
@@ -81,15 +81,12 @@ CXX_LDFLAGS += -Wl,--gc-sections --static
 CXX_LDFLAGS += -z max-page-size=32
 
 CORE_OBJS = $(patsubst $(SRC_DIR)/libretro_frontend/%.c, $(BUILD_DIR)/%.o, $(wildcard $(SRC_DIR)/libretro_frontend/*.c))
+CORE_OBJS += $(patsubst $(SRC_DIR)/argent_loader/%.c, $(BUILD_DIR)/%.o, $(wildcard $(SRC_DIR)/argent_loader/*.c))
 CORE_OBJS += $(BUILD_DIR)/debug.o
 LOADER_OBJS = $(BUILD_DIR)/init.o $(BUILD_DIR)/main.o $(BUILD_DIR)/debug.o
 
 # Default target
-ifneq ($(CORE),)
 all: $(BUILD_DIR)/core_87000000 $(BUILD_DIR)/bisrv.asd install
-else
-all: $(BUILD_DIR)/bisrv.asd install
-endif
 
 $(BUILD_DIR):
 	mkdir -p $@
@@ -100,13 +97,6 @@ $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
 $(BUILD_DIR)/%.o: %.s | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $@ -c $<
 
-$(BUILD_DIR)/libretro_core: | $(BUILD_DIR)
-	@$(call echo_i,"compiling $(CORE)")
-	$(MAKE) -j$(NPROC) -C "$(CORE)" $(MAKEFILE) platform=sf2000
-
-$(BUILD_DIR)/libretro_core.a: $(BUILD_DIR)/libretro_core | $(BUILD_DIR)
-	cp "$(CORE)"/*.a $(BUILD_DIR)/libretro_core.a
-
 libretro-common:
 	@$(call echo_i,"compiling $@")
 	$(MAKE) -j$(NPROC) -C libs/libretro-common
@@ -114,10 +104,10 @@ libretro-common:
 $(BUILD_DIR)/libretro-common.a: libretro-common | $(BUILD_DIR)
 	cp -u "$(CURDIR)/libs/libretro-common/libretro-common.a" $@
 
-$(BUILD_DIR)/core.elf: $(BUILD_DIR)/libretro_core.a $(BUILD_DIR)/libretro-common.a $(CORE_OBJS) | $(BUILD_DIR)
+$(BUILD_DIR)/core.elf: $(BUILD_DIR)/libretro-common.a $(CORE_OBJS) | $(BUILD_DIR)
 	@$(call echo_i,"compiling $@")
 	$(CXX) -Wl,-Map=$@.map $(CXX_LDFLAGS) -e __core_entry__ -Tlinker_scripts/core.ld linker_scripts/$(CORELDSCRIPT) -o $@ \
-		-Wl,--start-group $(CORE_OBJS) $(BUILD_DIR)/libretro_core.a $(BUILD_DIR)/libretro-common.a -lc -Wl,--end-group
+		-Wl,--start-group $(CORE_OBJS) $(BUILD_DIR)/libretro-common.a -lc -Wl,--end-group
 
 $(BUILD_DIR)/core_87000000: $(BUILD_DIR)/core.elf | $(BUILD_DIR)
 	$(OBJCOPY) -O binary -R .MIPS.abiflags -R .note.gnu.build-id -R ".rel*" $(BUILD_DIR)/core.elf $(BUILD_DIR)/core_87000000
@@ -195,9 +185,8 @@ install:
 			printf '\x60' > "sdcard/$(FROGGY_TYPE)-screen_swap/bios/madctl.bin"; \
 		fi; \
 	fi
-	-$(call copy_if_updated,"$(BUILD_DIR)/core_87000000","sdcard/$(FROGGY_TYPE)/system/Deimos/cores/$(CONSOLE).sf2k")
+	-$(call copy_if_updated,"$(BUILD_DIR)/core_87000000","sdcard/$(FROGGY_TYPE)/cfw/Deimos/frontend.sf2k")
 	@$(call echo_d,"bisrv.asd")
-	@$(call echo_d,"$(CORE)")
 
 ifneq ($(ALPHARELEASE),)
 updatelogo:
@@ -212,9 +201,6 @@ endif
 # Clean intermediate files and the final executable
 clean:
 	-rm -rf $(BUILD_DIR)
-	@if [ -n "$(CORE)" ]; then \
-		$(MAKE) -j$(NPROC) -C "$(CORE)" $(MAKEFILE) clean platform=sf2000; \
-	fi
 
 .PHONY: all clean
 

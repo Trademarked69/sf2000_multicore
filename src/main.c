@@ -11,7 +11,7 @@ THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND! */
 
 #include <file.h>
 #include <libretro.h>
-#include <core_api.h>
+#include <frontend_api.h>
 #include <stockfw.h>
 #include <debug.h>
 
@@ -107,10 +107,10 @@ void load_and_run_core(const char *file_path, int load_state)
 	// it will act as an indicator that a custom core and not a stock emulator is running.
 	dbg_show_noblock(txt_color, bg_color,"\n MULTICORE\n\n %s\n\n %s/%s \n\n ", corename, directory, filename);
 
-	void *core_load_addr = (void*)0x87000000;
+	void *frontend_load_addr = (void*)0x87800000;
 
 	FILE *pf;
-	size_t core_size;
+	size_t frontend_size;
 
 	/* wait for the sound thread to exit, replicated in all run_... functions */
 	g_snd_task_flags = g_snd_task_flags & 0xfffe;
@@ -121,22 +121,16 @@ void load_and_run_core(const char *file_path, int load_state)
 	/* FIXME! all of it!! */
 	RAMSIZE = 0x87000000;
 
-	snprintf(corefile, MAXPATH, "%s/%s.sf2k", CORES_DIRECTORY, corename);
+	snprintf(corefile, MAXPATH, "%s/%s.mars", CORES_DIRECTORY, corename);
 	snprintf(romfile, MAXPATH, "%s/%s/%s", ROMS_DIRECTORY, directory, filename);
 
-	//xlog("corefile=%s\n", corefile);
-	//xlog("romfile=%s\n", romfile);
-
-	pf = fopen(corefile, "rb");
-	if (!pf) {
-		//xlog("Error opening corefile\n");
-		return;
-	}
+	pf = fopen(FRONTEND_FILE, "rb");
+	if (!pf) return;
 
 	fseeko(pf, 0, SEEK_END);
-	core_size = ftell(pf);
+	frontend_size = ftell(pf);
 	fseeko(pf, 0, SEEK_SET);
-	fw_fread(core_load_addr, 1, core_size, pf);
+	fw_fread(frontend_load_addr, 1, frontend_size, pf);
 	fclose(pf);
 
 	//xlog("l: core loaded\n");
@@ -146,32 +140,32 @@ void load_and_run_core(const char *file_path, int load_state)
 	//xlog("l: cache flushed\n");
 
 	// address of the core entry function resides at the begining of the loaded core
-	core_entry_t core_entry = core_load_addr;
+	frontend_entry_t frontend_entry = frontend_load_addr;
 
 	// the entry function clears core's .bss and return the core's exported api
-	struct retro_core_t *core_api = core_entry();
+	struct retro_frontend_t *frontend_api = frontend_entry(corefile);
 
-	core_api->retro_set_video_refresh(retro_video_refresh_cb);
-	core_api->retro_set_audio_sample_batch(retro_audio_sample_batch_cb);
-	core_api->retro_set_input_poll(retro_input_poll_cb);
-	core_api->retro_set_input_state(retro_input_state_cb);
-	core_api->retro_set_environment(retro_environment_cb);
+	frontend_api->retro_set_video_refresh(retro_video_refresh_cb);
+	frontend_api->retro_set_audio_sample_batch(retro_audio_sample_batch_cb);
+	frontend_api->retro_set_input_poll(retro_input_poll_cb);
+	frontend_api->retro_set_input_state(retro_input_state_cb);
+	frontend_api->retro_set_environment(retro_environment_cb);
 
-	core_api->retro_init();
+	frontend_api->retro_init();
 
 	g_retro_game_info.path = romfile;
 	g_retro_game_info.data = gp_buf_64m;
 	g_retro_game_info.size = g_run_file_size;
 
-	gfn_retro_get_region	= core_api->retro_get_region;
-	gfn_get_system_av_info	= core_api->retro_get_system_av_info;
-	gfn_retro_load_game		= core_api->retro_load_game;
-	gfn_retro_unload_game	= core_api->retro_unload_game;
-	gfn_retro_run			= core_api->retro_run;
+	gfn_retro_get_region	= frontend_api->retro_get_region;
+	gfn_get_system_av_info	= frontend_api->retro_get_system_av_info;
+	gfn_retro_load_game		= frontend_api->retro_load_game;
+	gfn_retro_unload_game	= frontend_api->retro_unload_game;
+	gfn_retro_run			= frontend_api->retro_run;
 
 	run_emulator(load_state);
 
-	core_api->retro_deinit();
+	frontend_api->retro_deinit();
 }
 
 /* FIXME gets repetitive but we really need this $ra (in lib.c, too) */
