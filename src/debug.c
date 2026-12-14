@@ -25,12 +25,12 @@ extern unsigned long GPIOTCTRL;
 static char *lcd_buf = NULL;
 static unsigned lcd_y, lcd_x;
 
-uint8_t get_madctl() {
+uint8_t get_madctl(void) {
 	static uint8_t madctl = FROGGY_MADCTL;
-	static bool loaded;
+	static bool first_call = true;
 
-	if (!loaded) {
-		loaded = true;
+	if (first_call) {
+		first_call = false;
 		FILE *fp = fopen("/mnt/sda1/cfw/Deimos/madctl.bin", "rb");
 		if (fp) {
 			fw_fread(&madctl, 1, 1, fp);
@@ -41,14 +41,9 @@ uint8_t get_madctl() {
 	return madctl;
 }
 
-void lcd_init(void)
-{
-	if (!lcd_buf)
-		lcd_buf = (char*)malloc(COLS * ROWS * sizeof(char));
-
-	if (lcd_buf)
-		memset(lcd_buf, ' ', COLS * ROWS * sizeof(char));
-
+void lcd_init(void) {
+	if (!lcd_buf) lcd_buf = (char*)malloc(COLS * ROWS * sizeof(char));
+	if (lcd_buf) memset(lcd_buf, ' ', COLS * ROWS * sizeof(char));
 	lcd_y = lcd_x = 1;
 }
 
@@ -59,17 +54,15 @@ static int lcd_vprintf(const char* fmt, va_list ap) {
 	ret = vsnprintf(buf, sizeof buf, fmt, ap);
 
 	for (char *pc = buf; *pc; pc++) {
-		if (lcd_x >= COLS) {
+		if (lcd_x >= COLS || *pc == '\n') {
 			lcd_x = 1;
 			lcd_y += 2;
+			if (*pc == '\n') continue;
 		}
 
 		if (lcd_y >= ROWS) continue;
 
-		if (*pc == '\n') {
-			lcd_x = 1;
-			lcd_y += 2;
-		} else if (*pc == '\r') {
+		if (*pc == '\r') {
     		lcd_x = 1;
 		} else if (*pc >= ' ') {
 			lcd_buf[lcd_y*COLS + lcd_x] = *pc;
@@ -79,16 +72,14 @@ static int lcd_vprintf(const char* fmt, va_list ap) {
 	return ret;
 }
 
-static void lcd_printf(const char *fmt, ...)
-{
+static void lcd_printf(const char *fmt, ...) {
 	va_list ap;
 	va_start(ap, fmt);
 	lcd_vprintf(fmt, ap);
 	va_end(ap);
 }
 
-void lcd_pinmux_gpio(void)
-{
+static void lcd_pinmux_gpio(void) {
 	*((volatile unsigned *)&PINMUXL + 0) &= 0xffff; // L02-03 (D0-1)
 	*((volatile unsigned *)&PINMUXL + 1) = 0; // L04-07 (D2-4, WR)
 	*((volatile unsigned *)&PINMUXL + 2) &= 0xff00ffff; // L10 (CS)
@@ -99,8 +90,7 @@ void lcd_pinmux_gpio(void)
 	*((volatile unsigned *)&PINMUXT + 3) &= 0xff000000; // T12-14 (D8-10)
 }
 
-static void lcd_send(unsigned short data)
-{
+static void lcd_send(unsigned short data) {
 	*((volatile unsigned *)&GPIOLCTRL + 4) = // clear L10 (CS), L07 (WR); L02-06 <- D0-4
 		*((volatile unsigned *)&GPIOLCTRL + 4) & 0xfffffb03 | data << 2 & 0x7c;
 	*((volatile unsigned *)&GPIOTCTRL + 4) = // T09-14 <- D5-10, D11-15 -> T02-06, tDST
@@ -109,36 +99,37 @@ static void lcd_send(unsigned short data)
 	*((volatile unsigned *)&GPIOLCTRL + 4) |= 1 << 10; // set L10 (CS)
 }
 
-void lcd_send_cmd(unsigned char cmd)
-{
+static void lcd_send_cmd(unsigned char cmd) {
 	*((volatile unsigned *)&GPIOTCTRL + 4) &= ~(1 << 1); // clear T01 (RS)
 	lcd_send(cmd);
 }
 
-void lcd_send_data(unsigned short data)
-{
+static void lcd_send_data(unsigned short data) {
 	*((volatile unsigned *)&GPIOTCTRL + 4) |= 1 << 1; // set T01 (RS)
 	lcd_send(data);
 }
 
-static void lcd_flush(unsigned short text_color, unsigned short background_color) {
+void lcd_set_madctl(unsigned short data) {
 	lcd_pinmux_gpio();
 
 	// applicable ONLY to SF2000's screen FIXME
 	lcd_send_cmd(0x36); // MADCTL
-	lcd_send_data(get_madctl()); // MX (X mirror) MV (rotation)
+	lcd_send_data(data); // MX (X mirror) MV (rotation)
+}
 
-	lcd_send_cmd(0x2a); // CASET
+static void lcd_set_span(unsigned char cmd, unsigned short max_val) {
+	lcd_send_cmd(cmd);
 	lcd_send_data(0);
 	lcd_send_data(0);
-	lcd_send_data((320 - 1) >> 8);
-	lcd_send_data((320 - 1) & 255);
+	lcd_send_data(max_val >> 8);
+	lcd_send_data(max_val & 255);
+}
 
-	lcd_send_cmd(0x2b); // RASET
-	lcd_send_data(0);
-	lcd_send_data(0);
-	lcd_send_data((240 - 1) >> 8);
-	lcd_send_data((240 - 1) & 255);
+static void lcd_flush(unsigned short text_color, unsigned short background_color) {
+	lcd_set_madctl(get_madctl());
+
+	lcd_set_span(0x2a, 320 - 1); // CASET
+	lcd_set_span(0x2b, 240 - 1); // RASET
 
 	lcd_send_cmd(0x2c); // RAMWR
 	for (unsigned y = 0; y < 240; y++) {
@@ -164,8 +155,7 @@ static void lcd_flush(unsigned short text_color, unsigned short background_color
 	}
 }
 
-void dbg_show_noblock(unsigned short text_color, unsigned short background_color, const char *fmt, ...)
-{
+void dbg_show_noblock(unsigned short text_color, unsigned short background_color, const char *fmt, ...) {
 	os_disable_interrupt();
 	lcd_init();
 	va_list ap;
@@ -176,8 +166,7 @@ void dbg_show_noblock(unsigned short text_color, unsigned short background_color
 	lcd_x = 41;
 	lcd_printf("]\r         [");
 
-	for (int i=0; i<30; i++)
-	{
+	for (int i=0; i<30; i++) {
 		lcd_printf(".");
 		lcd_flush(text_color, background_color);
 	}
@@ -185,8 +174,7 @@ void dbg_show_noblock(unsigned short text_color, unsigned short background_color
 	os_enable_interrupt();
 }
 
-void lcd_bsod(const char *fmt, ...)
-{
+void lcd_bsod(const char *fmt, ...) {
 	os_disable_interrupt();
 	lcd_init();
 
@@ -198,69 +186,4 @@ void lcd_bsod(const char *fmt, ...)
 	lcd_flush(0xffff, 0x1f); // White text, Blue background 
 	do {
 	} while (1);
-}
-
-static bool is_file_exists(const char *path)
-{
-	return fs_access(path, 0) == 0;
-}
-
-static bool is_xlog_enabled()
-{
-	static bool enabled;
-	static bool first_call = true;
-
-	if (first_call)
-	{
-		first_call = false;
-
-		// only allow logging if log file already exists
-		enabled = is_file_exists(LOG_FILENAME);
-	}
-
-	return enabled;
-}
-
-void xlog_clear()
-{
-	if (!is_xlog_enabled())
-		return;
-
-	// we don't have a fs delete function, so instead just truncate the log file
-	FILE *hlog = fopen(LOG_FILENAME, "w");
-	if (!hlog)
-		return;
-
-	fclose(hlog);
-	fs_sync(LOG_FILENAME);
-}
-
-void xlog(const char *fmt, ...)
-{
-	if (!is_xlog_enabled())
-		return;
-
-	// TODO: currently simply open and close the log file after each print.
-	// yes it might be slow, but it also allows both the loader and the dynamically
-	// loaded cores to have and use their own copy of xlog without conflicts.
-	// 
-	// should consider changing hlog to be static and only open the log file once.
-	// but in that case the cores should not have their own xlog, but rather the loader
-	// would pass its xlog to the cores, so that there would be only one open hlog handle.
-
-	FILE* hlog = fopen(LOG_FILENAME, "a");
-	if (!hlog)
-		return;
-
-	char buffer[999];
-
-	va_list args;
-	va_start(args, fmt);
-	vsnprintf(buffer, sizeof(buffer), fmt, args);
-	va_end(args);
-
-	fwrite(buffer, strlen(buffer), 1, hlog);
-	fclose(hlog);
-
-	fs_sync(LOG_FILENAME);
 }

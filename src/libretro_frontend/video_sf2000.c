@@ -18,6 +18,7 @@ THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND! */
 #include "file/config_file.h"
 
 #include "debug.h" // GPIO LCD routines must remain there for BSOD compactness
+#include "logging.h"
 #include "stockfw.h"
 #include "video_sf2000.h"
 
@@ -325,15 +326,9 @@ static void patch__run_screen_write(void *pregion_write)
 	os_enable_interrupt();
 }
 
-static void lcd_memory_data_access_ctl(uint8_t data)
-{
+static void lcd_memory_data_access_ctl(uint8_t data) {
 	os_disable_interrupt(); // avoid the VSync GPIO ISR messing pinmux
-
-	lcd_pinmux_gpio();
-
-	lcd_send_cmd(0x36); // MADCTL
-	lcd_send_data(data);
-
+	lcd_set_madctl(data);
 	os_enable_interrupt();
 }
 

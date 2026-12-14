@@ -1,5 +1,5 @@
 SECTIONS {
-	. = 0x87800000;
+	. = 0x87F00000;
 	.init           :
 	{
 		*(.init.core_entry)

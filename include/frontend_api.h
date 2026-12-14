@@ -1,8 +1,7 @@
 #ifndef __FRONTEND_API_H
 #define __FRONTEND_API_H
 
-struct retro_frontend_t
-{
+struct retro_frontend_t {
    void (*retro_init)(void);
    void (*retro_deinit)(void);
    unsigned (*retro_api_version)(void);

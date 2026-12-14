@@ -106,7 +106,7 @@ $(BUILD_DIR)/libretro-common.a: libretro-common | $(BUILD_DIR)
 
 $(BUILD_DIR)/core.elf: $(BUILD_DIR)/libretro-common.a $(CORE_OBJS) | $(BUILD_DIR)
 	@$(call echo_i,"compiling $@")
-	$(CXX) -Wl,-Map=$@.map $(CXX_LDFLAGS) -e __core_entry__ -Tlinker_scripts/core.ld linker_scripts/$(CORELDSCRIPT) -o $@ \
+	$(CXX) -Wl,-Map=$@.map $(CXX_LDFLAGS) -e __frontend_entry__ -Tlinker_scripts/core.ld linker_scripts/$(CORELDSCRIPT) -o $@ \
 		-Wl,--start-group $(CORE_OBJS) $(BUILD_DIR)/libretro-common.a -lc -Wl,--end-group
 
 $(BUILD_DIR)/core_87000000: $(BUILD_DIR)/core.elf | $(BUILD_DIR)

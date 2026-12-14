@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdbool.h>
 
-#include <debug.h>
+#include <logging.h>
 #include <deimos.h>
 #include <file.h>
 #include <libretro.h>

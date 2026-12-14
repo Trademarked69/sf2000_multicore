@@ -7,6 +7,7 @@
 #include <sys/times.h>
 #include <fcntl.h>
 #include "debug.h"
+#include "logging.h"
 #include "stockfw.h"
 #include "dirent.h"
 

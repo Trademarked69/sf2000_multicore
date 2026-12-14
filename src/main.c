@@ -90,9 +90,7 @@ void load_and_run_core(const char *file_path, int load_state) {
 	full_cache_flush(); // Just incase this is loaded from within a core
 	strncpy(ptr_gs_run_game_file, filename, MAXPATH); // Clean up the filename, used by frontend save states
 
-	void *frontend_load_addr = (void*)0x87800000;
-	FILE *pf;
-	size_t frontend_size;
+	void *frontend_load_addr = (void*)0x87F00000;
 
 	/* wait for the sound thread to exit, replicated in all run_... functions */
 	g_snd_task_flags = g_snd_task_flags & 0xfffe;
@@ -105,13 +103,13 @@ void load_and_run_core(const char *file_path, int load_state) {
 
 	snprintf(corefile, MAXPATH, "%s/Phobos/cores/%s.mars", CFW_FOLDER_DIRECTORY, corename);
 	snprintf(romfile, MAXPATH, "%s/%s/%s", ROMS_DIRECTORY, directory, filename);
-	bool argent = (fs_access(corefile, 0) == 0) && (pf = fopen(FRONTEND_FILE, "rb"));
+	FILE *pf = (fs_access(corefile, 0) == 0) ? fopen(FRONTEND_FILE, "rb") : NULL;
 
 	// this will show a loading screen when loading a rom.
 	// it will act as an indicator that a custom core and not a stock emulator is running.
-	dbg_show_noblock(txt_color, bg_color,"%s\n%s\n%s\n%s\n", argent ? "Deimos: MARS" : "Deimos: SF2K", corename, directory, filename);
+	dbg_show_noblock(txt_color, bg_color,"Deimos: %s\n%s\n%s\n%s\n", pf ? "MARS" : "SF2K", corename, directory, filename);
 
-	if (!argent) {
+	if (!pf) {
 		snprintf(corefile, MAXPATH, "%s/Deimos/cores/%s.sf2k", CFW_FOLDER_DIRECTORY, corename);
 		frontend_load_addr = (void*)0x87000000;
 		pf = fopen(corefile, "rb");
@@ -119,7 +117,7 @@ void load_and_run_core(const char *file_path, int load_state) {
 	}
 	
 	fseeko(pf, 0, SEEK_END);
-	frontend_size = ftell(pf);
+	size_t  frontend_size = ftell(pf);
 	fseeko(pf, 0, SEEK_SET);
 	fw_fread(frontend_load_addr, 1, frontend_size, pf);
 	fclose(pf);
@@ -128,16 +126,11 @@ void load_and_run_core(const char *file_path, int load_state) {
 
 	struct retro_frontend_t *frontend_api = NULL;
 
-	if (argent) {
-		// More or less the same as below, just the frontend.sf2k holds the argent loader and loads the core itself
-		frontend_entry_t frontend_entry = frontend_load_addr;
-		frontend_api = frontend_entry(corefile);
-	} else {
-		// address of the core entry function resides at the begining of the loaded core
-		// the entry function clears core's .bss and return the core's exported api
-		old_core_entry_t frontend_entry = frontend_load_addr;
-		frontend_api = frontend_entry();
-	}
+	// address of the core entry function resides at the begining of the loaded core
+	// the entry function clears core's .bss and return the core's exported api
+	if (frontend_load_addr == (void*)0x87000000) frontend_api = ((old_core_entry_t)frontend_load_addr)();
+	// More or less the same as above, just the frontend.sf2k holds the argent loader and loads the core itself
+	else frontend_api = ((frontend_entry_t)frontend_load_addr)(corefile);
 
 	frontend_api->retro_set_video_refresh(retro_video_refresh_cb);
 	frontend_api->retro_set_audio_sample_batch(retro_audio_sample_batch_cb);
@@ -163,22 +156,19 @@ void load_and_run_core(const char *file_path, int load_state) {
 
 /* FIXME gets repetitive but we really need this $ra (in lib.c, too) */
 
-void hook_sys_watchdog_reboot(void)
-{
+void hook_sys_watchdog_reboot(void) {
 	unsigned ra;
 	asm volatile ("move %0, $ra" : "=r" (ra));
 	lcd_bsod("assert at 0x%08x", ra);
 }
 
-void hook_exception_handler(unsigned code)
-{
+void hook_exception_handler(unsigned code) {
 	unsigned ra;
 	asm volatile ("move %0, $ra" : "=r" (ra));
 	lcd_bsod("exception %d at 0x%08x", code, ra);
 }
 
-static void clear_bss()
-{
+static void clear_bss() {
 	extern void *__bss_start;
 	extern void *_end;
 
@@ -188,28 +178,20 @@ static void clear_bss()
 	memset(start, 0, end - start);
 }
 
-static void init_once()
-{
+static void init_once() {
 	static bool first_call = true;
-	if (!first_call)
-		return;
-
+	if (!first_call) return;
 	first_call = false;
 
 	clear_bss();
 	lcd_init();
-
-#if defined(CLEAR_LOG_ON_BOOT)
-	xlog_clear();
-#endif
 
 	corefile = malloc(MAXPATH);
 	romfile = malloc(MAXPATH);
 	tmpbuffer = malloc(MAXPATH);
 }
 
-static void full_cache_flush()
-{
+static void full_cache_flush() {
 	unsigned idx;
 
 	// Index_Writeback_Inv_D
